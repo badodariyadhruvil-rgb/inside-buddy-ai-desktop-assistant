@@ -1,23 +1,30 @@
-from app.document_reader import read_text_file
+from app.document_reader import read_document
 
 
 def start_assistant() -> None:
     """
     Start the Inside Buddy assistant.
 
-    For this milestone, the assistant reads a sample text file.
-    Later, this startup flow will connect document reading, indexing,
-    search, RAG, memory, voice, and automation.
+    For this milestone, the assistant reads supported local documents:
+    - text files
+    - Markdown files
+    - PDF files
     """
     print("Inside Buddy is starting...")
 
-    sample_file_path = "data/sample.txt"
-    file_content = read_text_file(sample_file_path)
+    sample_files = [
+        "data/sample.txt",
+        "data/sample.md",
+        "data/test.pdf",
+    ]
 
-    print("\nFile content:")
-    print("-" * 40)
-    print(file_content)
-    print("-" * 40)
+    for sample_file_path in sample_files:
+        file_content = read_document(sample_file_path)
+
+        print(f"\nReading file: {sample_file_path}")
+        print("-" * 40)
+        print(file_content)
+        print("-" * 40)
 
 
 if __name__ == "__main__":
