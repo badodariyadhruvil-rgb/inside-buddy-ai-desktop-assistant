@@ -5,18 +5,6 @@ from app.document_reader import LoadedDocument
 
 @dataclass
 class TextChunk:
-    """
-    Represents one smaller text chunk created from a loaded document.
-
-    Attributes:
-        chunk_id: Unique readable ID for the chunk.
-        file_path: Original source file path.
-        file_name: Original source file name.
-        file_extension: Original source file extension.
-        source_label: Source location such as Full file, Page 1, or Sheet: Features.
-        chunk_index: Chunk number inside that source document section.
-        content: Text content of the chunk.
-    """
     chunk_id: str
     file_path: str
     file_name: str
@@ -31,20 +19,6 @@ def split_text_into_chunks(
     chunk_size: int = 800,
     chunk_overlap: int = 150,
 ) -> list[str]:
-    """
-    Split a long text into smaller overlapping chunks.
-
-    Args:
-        text: The input text to split.
-        chunk_size: Maximum number of characters per chunk.
-        chunk_overlap: Number of characters repeated between chunks.
-
-    Returns:
-        A list of text chunks.
-
-    Raises:
-        ValueError: If chunk settings are invalid.
-    """
     if chunk_size <= 0:
         raise ValueError("chunk_size must be greater than 0")
 
@@ -64,7 +38,6 @@ def split_text_into_chunks(
 
     while start_index < len(cleaned_text):
         end_index = min(start_index + chunk_size, len(cleaned_text))
-
         chunk = cleaned_text[start_index:end_index].strip()
 
         if chunk:
@@ -83,17 +56,6 @@ def chunk_loaded_document(
     chunk_size: int = 800,
     chunk_overlap: int = 150,
 ) -> list[TextChunk]:
-    """
-    Convert one LoadedDocument into multiple TextChunk objects.
-
-    Args:
-        document: LoadedDocument object from the document reader.
-        chunk_size: Maximum number of characters per chunk.
-        chunk_overlap: Number of overlapping characters.
-
-    Returns:
-        A list of TextChunk objects.
-    """
     chunk_texts = split_text_into_chunks(
         text=document.content,
         chunk_size=chunk_size,
@@ -125,17 +87,6 @@ def chunk_loaded_documents(
     chunk_size: int = 800,
     chunk_overlap: int = 150,
 ) -> list[TextChunk]:
-    """
-    Convert multiple LoadedDocument objects into TextChunk objects.
-
-    Args:
-        documents: List of loaded document sections.
-        chunk_size: Maximum number of characters per chunk.
-        chunk_overlap: Number of overlapping characters.
-
-    Returns:
-        A flat list of all generated text chunks.
-    """
     all_chunks: list[TextChunk] = []
 
     for document in documents:

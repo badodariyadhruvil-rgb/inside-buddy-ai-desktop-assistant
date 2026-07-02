@@ -1,36 +1,22 @@
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
 from docx import Document
+from pptx import Presentation
 from pypdf import PdfReader
 
 
-SUPPORTED_EXTENSIONS = {".txt", ".md", ".pdf", ".docx", ".csv", ".xlsx"}
+TEXT_EXTENSIONS = {".txt", ".md", ".yaml", ".yml", ".xml", ".html", ".css"}
+CODE_EXTENSIONS = {".py", ".js", ".ts", ".java", ".c", ".cpp", ".h", ".hpp"}
+DOCUMENT_EXTENSIONS = {".pdf", ".docx", ".csv", ".xlsx", ".json", ".pptx"}
+
+SUPPORTED_EXTENSIONS = TEXT_EXTENSIONS | CODE_EXTENSIONS | DOCUMENT_EXTENSIONS
 
 
 @dataclass
 class LoadedDocument:
-    """
-    Represents one readable document section loaded by Inside Buddy.
-
-    One physical file can become one or more LoadedDocument objects.
-
-    Examples:
-    - TXT file: one LoadedDocument
-    - Markdown file: one LoadedDocument
-    - Word file: one LoadedDocument
-    - CSV file: one LoadedDocument
-    - PDF file: one LoadedDocument per page
-    - Excel file: one LoadedDocument per sheet
-
-    Attributes:
-        file_path: Full path of the source file.
-        file_name: Name of the source file.
-        file_extension: File extension such as .pdf or .docx.
-        source_label: Human-readable source location such as Page 1 or Sheet: Features.
-        content: Extracted text content.
-    """
     file_path: str
     file_name: str
     file_extension: str
@@ -40,26 +26,20 @@ class LoadedDocument:
 
 @dataclass
 class FailedDocument:
-    """
-    Represents one document that Inside Buddy could not read.
-    """
     file_path: str
     error: str
 
 
 @dataclass
 class FolderReadResult:
-    """
-    Represents the full result of scanning a folder.
-    """
     loaded_documents: list[LoadedDocument]
     failed_documents: list[FailedDocument]
+    total_files_scanned: int
+    supported_files_found: int
+    unsupported_files_ignored: int
 
 
 def validate_file_path(file_path: str) -> Path:
-    """
-    Validate that the given path exists and points to a real file.
-    """
     path = Path(file_path)
 
     if not path.exists():
@@ -72,9 +52,6 @@ def validate_file_path(file_path: str) -> Path:
 
 
 def validate_folder_path(folder_path: str) -> Path:
-    """
-    Validate that the given path exists and points to a real folder.
-    """
     path = Path(folder_path)
 
     if not path.exists():
@@ -86,14 +63,7 @@ def validate_folder_path(folder_path: str) -> Path:
     return path
 
 
-def create_loaded_document(
-    file_path: Path,
-    source_label: str,
-    content: str,
-) -> LoadedDocument:
-    """
-    Create a LoadedDocument object with standard metadata.
-    """
+def create_loaded_document(file_path: Path, source_label: str, content: str) -> LoadedDocument:
     return LoadedDocument(
         file_path=str(file_path),
         file_name=file_path.name,
@@ -103,33 +73,30 @@ def create_loaded_document(
     )
 
 
-def read_text_file(file_path: str) -> list[LoadedDocument]:
-    """
-    Read a plain text file and return it as one LoadedDocument.
-    """
+def is_supported_file(file_path: Path) -> bool:
+    return file_path.suffix.lower() in SUPPORTED_EXTENSIONS
+
+
+def read_text_like_file(file_path: str, source_label: str = "Full file") -> list[LoadedDocument]:
     path = validate_file_path(file_path)
-    content = path.read_text(encoding="utf-8")
+    content = path.read_text(encoding="utf-8", errors="replace")
 
-    return [
-        create_loaded_document(
-            file_path=path,
-            source_label="Full file",
-            content=content,
-        )
-    ]
+    return [create_loaded_document(path, source_label, content)]
 
 
-def read_markdown_file(file_path: str) -> list[LoadedDocument]:
-    """
-    Read a Markdown file and return it as one LoadedDocument.
-    """
-    return read_text_file(file_path)
+def read_json_file(file_path: str) -> list[LoadedDocument]:
+    path = validate_file_path(file_path)
+
+    try:
+        parsed_json = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+        content = json.dumps(parsed_json, indent=2, ensure_ascii=False)
+    except json.JSONDecodeError:
+        content = path.read_text(encoding="utf-8", errors="replace")
+
+    return [create_loaded_document(path, "Full JSON file", content)]
 
 
 def read_pdf_file(file_path: str) -> list[LoadedDocument]:
-    """
-    Read a PDF file and return one LoadedDocument per page.
-    """
     path = validate_file_path(file_path)
 
     reader = PdfReader(str(path))
@@ -139,21 +106,12 @@ def read_pdf_file(file_path: str) -> list[LoadedDocument]:
         page_text = page.extract_text()
 
         if page_text:
-            loaded_pages.append(
-                create_loaded_document(
-                    file_path=path,
-                    source_label=f"Page {page_number}",
-                    content=page_text,
-                )
-            )
+            loaded_pages.append(create_loaded_document(path, f"Page {page_number}", page_text))
 
     return loaded_pages
 
 
 def read_docx_file(file_path: str) -> list[LoadedDocument]:
-    """
-    Read a Microsoft Word .docx file and return paragraph text as one LoadedDocument.
-    """
     path = validate_file_path(file_path)
 
     document = Document(str(path))
@@ -165,39 +123,19 @@ def read_docx_file(file_path: str) -> list[LoadedDocument]:
         if text:
             paragraphs.append(text)
 
-    content = "\n".join(paragraphs)
-
-    return [
-        create_loaded_document(
-            file_path=path,
-            source_label="Full document",
-            content=content,
-        )
-    ]
+    return [create_loaded_document(path, "Full document", "\n".join(paragraphs))]
 
 
 def read_csv_file(file_path: str) -> list[LoadedDocument]:
-    """
-    Read a CSV file and return it as one LoadedDocument.
-    """
     path = validate_file_path(file_path)
 
     dataframe = pd.read_csv(path)
     content = dataframe.to_string(index=False)
 
-    return [
-        create_loaded_document(
-            file_path=path,
-            source_label="Full table",
-            content=content,
-        )
-    ]
+    return [create_loaded_document(path, "Full table", content)]
 
 
 def read_excel_file(file_path: str) -> list[LoadedDocument]:
-    """
-    Read an Excel file and return one LoadedDocument per sheet.
-    """
     path = validate_file_path(file_path)
 
     sheets = pd.read_excel(path, sheet_name=None)
@@ -205,56 +143,47 @@ def read_excel_file(file_path: str) -> list[LoadedDocument]:
 
     for sheet_name, dataframe in sheets.items():
         sheet_text = dataframe.to_string(index=False)
-
-        loaded_sheets.append(
-            create_loaded_document(
-                file_path=path,
-                source_label=f"Sheet: {sheet_name}",
-                content=sheet_text,
-            )
-        )
+        loaded_sheets.append(create_loaded_document(path, f"Sheet: {sheet_name}", sheet_text))
 
     return loaded_sheets
 
 
-def is_supported_file(file_path: Path) -> bool:
-    """
-    Check whether a file has a supported extension.
-    """
-    return file_path.suffix.lower() in SUPPORTED_EXTENSIONS
+def read_pptx_file(file_path: str) -> list[LoadedDocument]:
+    path = validate_file_path(file_path)
 
+    presentation = Presentation(str(path))
+    loaded_slides: list[LoadedDocument] = []
 
-def find_supported_files(folder_path: str) -> list[Path]:
-    """
-    Recursively find all supported files inside a folder.
-    """
-    folder = validate_folder_path(folder_path)
+    for slide_number, slide in enumerate(presentation.slides, start=1):
+        slide_text_parts: list[str] = []
 
-    supported_files = [
-        file_path
-        for file_path in folder.rglob("*")
-        if file_path.is_file() and is_supported_file(file_path)
-    ]
+        for shape in slide.shapes:
+            if hasattr(shape, "text"):
+                text = shape.text.strip()
 
-    return sorted(supported_files)
+                if text:
+                    slide_text_parts.append(text)
+
+        slide_text = "\n".join(slide_text_parts).strip()
+
+        if slide_text:
+            loaded_slides.append(create_loaded_document(path, f"Slide {slide_number}", slide_text))
+
+    return loaded_slides
 
 
 def read_document(file_path: str) -> list[LoadedDocument]:
-    """
-    Read a supported document file based on its extension.
-
-    Returns a list because some files produce multiple source-aware parts:
-    - PDF: one item per page
-    - Excel: one item per sheet
-    """
     path = validate_file_path(file_path)
     file_extension = path.suffix.lower()
 
-    if file_extension == ".txt":
-        return read_text_file(file_path)
+    if file_extension in TEXT_EXTENSIONS:
+        return read_text_like_file(file_path)
 
-    if file_extension == ".md":
-        return read_markdown_file(file_path)
+    if file_extension in CODE_EXTENSIONS:
+        return read_text_like_file(file_path, source_label="Full code file")
+
+    if file_extension == ".json":
+        return read_json_file(file_path)
 
     if file_extension == ".pdf":
         return read_pdf_file(file_path)
@@ -268,35 +197,60 @@ def read_document(file_path: str) -> list[LoadedDocument]:
     if file_extension == ".xlsx":
         return read_excel_file(file_path)
 
+    if file_extension == ".pptx":
+        return read_pptx_file(file_path)
+
     raise ValueError(f"Unsupported file type: {file_extension}")
 
 
-def read_folder(folder_path: str) -> FolderReadResult:
-    """
-    Read all supported documents inside a folder recursively.
+def read_single_file(file_path: str) -> FolderReadResult:
+    path = validate_file_path(file_path)
 
-    If one file fails, the assistant records the error and continues
-    reading the remaining files.
-    """
-    supported_files = find_supported_files(folder_path)
+    if not is_supported_file(path):
+        return FolderReadResult(
+            loaded_documents=[],
+            failed_documents=[],
+            total_files_scanned=1,
+            supported_files_found=0,
+            unsupported_files_ignored=1,
+        )
 
-    loaded_documents: list[LoadedDocument] = []
-    failed_documents: list[FailedDocument] = []
-
-    for file_path in supported_files:
-        try:
-            documents_from_file = read_document(str(file_path))
-            loaded_documents.extend(documents_from_file)
-
-        except Exception as error:
-            failed_documents.append(
-                FailedDocument(
-                    file_path=str(file_path),
-                    error=str(error),
-                )
-            )
+    try:
+        loaded_documents = read_document(str(path))
+        failed_documents: list[FailedDocument] = []
+    except Exception as error:
+        loaded_documents = []
+        failed_documents = [FailedDocument(file_path=str(path), error=str(error))]
 
     return FolderReadResult(
         loaded_documents=loaded_documents,
         failed_documents=failed_documents,
+        total_files_scanned=1,
+        supported_files_found=1,
+        unsupported_files_ignored=0,
+    )
+
+
+def read_folder(folder_path: str) -> FolderReadResult:
+    folder = validate_folder_path(folder_path)
+
+    all_files = [file_path for file_path in folder.rglob("*") if file_path.is_file()]
+    supported_files = [file_path for file_path in all_files if is_supported_file(file_path)]
+
+    loaded_documents: list[LoadedDocument] = []
+    failed_documents: list[FailedDocument] = []
+
+    for file_path in sorted(supported_files):
+        try:
+            documents_from_file = read_document(str(file_path))
+            loaded_documents.extend(documents_from_file)
+        except Exception as error:
+            failed_documents.append(FailedDocument(file_path=str(file_path), error=str(error)))
+
+    return FolderReadResult(
+        loaded_documents=loaded_documents,
+        failed_documents=failed_documents,
+        total_files_scanned=len(all_files),
+        supported_files_found=len(supported_files),
+        unsupported_files_ignored=len(all_files) - len(supported_files),
     )
