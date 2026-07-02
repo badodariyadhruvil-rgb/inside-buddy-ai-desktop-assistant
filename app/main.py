@@ -1,5 +1,4 @@
-from app.document_reader import read_folder
-from app.text_chunker import chunk_loaded_documents
+from app.knowledge_index import build_knowledge_index, load_chunks_from_json
 
 
 def start_assistant() -> None:
@@ -7,34 +6,41 @@ def start_assistant() -> None:
     Start the Inside Buddy assistant.
 
     For this milestone, the assistant:
-    1. scans a folder
+    1. scans the data folder
     2. reads supported files
-    3. safely reports failed files
-    4. splits loaded content into RAG-ready chunks
+    3. chunks the extracted text
+    4. saves chunks into a local JSON knowledge index
+    5. loads the saved index back for verification
     """
     print("Inside Buddy is starting...")
 
     folder_path = "data"
-    result = read_folder(folder_path)
+    index_path = "storage/knowledge_index.json"
 
-    chunks = chunk_loaded_documents(
-        documents=result.loaded_documents,
+    result = build_knowledge_index(
+        folder_path=folder_path,
+        output_path=index_path,
         chunk_size=300,
         chunk_overlap=50,
     )
 
-    print(f"\nScanned folder: {folder_path}")
-    print(f"Successfully loaded document sections: {len(result.loaded_documents)}")
-    print(f"Failed documents: {len(result.failed_documents)}")
-    print(f"Generated text chunks: {len(chunks)}")
+    saved_chunks = load_chunks_from_json(index_path)
 
-    for chunk in chunks:
-        print(f"\nChunk ID: {chunk.chunk_id}")
+    print(f"\nScanned folder: {folder_path}")
+    print(f"Index saved to: {result.index_path}")
+    print(f"Successfully loaded document sections: {result.total_loaded_sections}")
+    print(f"Failed documents: {result.total_failed_documents}")
+    print(f"Generated and saved chunks: {result.total_chunks}")
+    print(f"Loaded chunks from saved index: {len(saved_chunks)}")
+
+    print("\nPreview of saved chunks:")
+    print("-" * 40)
+
+    for chunk in saved_chunks[:3]:
+        print(f"Chunk ID: {chunk.chunk_id}")
         print(f"Source file: {chunk.file_path}")
         print(f"Source location: {chunk.source_label}")
-        print(f"Chunk number: {chunk.chunk_index}")
-        print("-" * 40)
-        print(chunk.content)
+        print(f"Content preview: {chunk.content[:150]}...")
         print("-" * 40)
 
     if result.failed_documents:
