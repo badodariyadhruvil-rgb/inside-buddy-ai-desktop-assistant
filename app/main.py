@@ -8,14 +8,21 @@ def start_assistant() -> None:
     For this milestone, the assistant reads supported local documents:
     - text files
     - Markdown files
-    - PDF files
+    - Word files
+    - CSV files
+    - Excel files
+
+    The PDF reader is already supported in document_reader.py.
+    Use only non-sensitive PDF files for testing.
     """
     print("Inside Buddy is starting...")
 
     sample_files = [
         "data/sample.txt",
         "data/sample.md",
-        "data/test.pdf",
+        "data/sample.docx",
+        "data/sample.csv",
+        "data/sample.xlsx",
     ]
 
     for sample_file_path in sample_files:

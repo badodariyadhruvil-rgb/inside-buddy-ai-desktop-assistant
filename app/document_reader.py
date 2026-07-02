@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pandas as pd
+from docx import Document
 from pypdf import PdfReader
 
 
@@ -39,9 +41,6 @@ def read_text_file(file_path: str) -> str:
 def read_markdown_file(file_path: str) -> str:
     """
     Read a Markdown file and return its raw text content.
-
-    Markdown files are text files with formatting symbols,
-    so we can read them using the same logic as text files.
     """
     return read_text_file(file_path)
 
@@ -49,12 +48,6 @@ def read_markdown_file(file_path: str) -> str:
 def read_pdf_file(file_path: str) -> str:
     """
     Read a PDF file and return extracted text from all pages.
-
-    Args:
-        file_path: Path to the PDF file.
-
-    Returns:
-        Extracted text from the PDF.
     """
     path = validate_file_path(file_path)
 
@@ -70,6 +63,50 @@ def read_pdf_file(file_path: str) -> str:
     return "\n".join(extracted_pages)
 
 
+def read_docx_file(file_path: str) -> str:
+    """
+    Read a Microsoft Word .docx file and return paragraph text.
+    """
+    path = validate_file_path(file_path)
+
+    document = Document(str(path))
+    paragraphs: list[str] = []
+
+    for paragraph in document.paragraphs:
+        text = paragraph.text.strip()
+
+        if text:
+            paragraphs.append(text)
+
+    return "\n".join(paragraphs)
+
+
+def read_csv_file(file_path: str) -> str:
+    """
+    Read a CSV file and return its content as readable text.
+    """
+    path = validate_file_path(file_path)
+
+    dataframe = pd.read_csv(path)
+    return dataframe.to_string(index=False)
+
+
+def read_excel_file(file_path: str) -> str:
+    """
+    Read an Excel file and return all sheets as readable text.
+    """
+    path = validate_file_path(file_path)
+
+    sheets = pd.read_excel(path, sheet_name=None)
+    extracted_sheets: list[str] = []
+
+    for sheet_name, dataframe in sheets.items():
+        sheet_text = dataframe.to_string(index=False)
+        extracted_sheets.append(f"\n--- Sheet: {sheet_name} ---\n{sheet_text}")
+
+    return "\n".join(extracted_sheets)
+
+
 def read_document(file_path: str) -> str:
     """
     Read a supported document file based on its extension.
@@ -78,6 +115,9 @@ def read_document(file_path: str) -> str:
     - .txt
     - .md
     - .pdf
+    - .docx
+    - .csv
+    - .xlsx
     """
     path = validate_file_path(file_path)
     file_extension = path.suffix.lower()
@@ -90,5 +130,14 @@ def read_document(file_path: str) -> str:
 
     if file_extension == ".pdf":
         return read_pdf_file(file_path)
+
+    if file_extension == ".docx":
+        return read_docx_file(file_path)
+
+    if file_extension == ".csv":
+        return read_csv_file(file_path)
+
+    if file_extension == ".xlsx":
+        return read_excel_file(file_path)
 
     raise ValueError(f"Unsupported file type: {file_extension}")
