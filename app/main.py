@@ -6,7 +6,7 @@ def start_assistant() -> None:
     Start the Inside Buddy assistant.
 
     For this milestone, the assistant scans a folder recursively,
-    reads all supported files, and safely reports failed files.
+    reads all supported files, and prints source metadata.
     """
     print("Inside Buddy is starting...")
 
@@ -14,11 +14,14 @@ def start_assistant() -> None:
     result = read_folder(folder_path)
 
     print(f"\nScanned folder: {folder_path}")
-    print(f"Successfully loaded documents: {len(result.loaded_documents)}")
+    print(f"Successfully loaded document sections: {len(result.loaded_documents)}")
     print(f"Failed documents: {len(result.failed_documents)}")
 
     for document in result.loaded_documents:
-        print(f"\nReading file: {document.file_path}")
+        print(f"\nSource file: {document.file_path}")
+        print(f"File name: {document.file_name}")
+        print(f"File type: {document.file_extension}")
+        print(f"Source location: {document.source_label}")
         print("-" * 40)
         print(document.content)
         print("-" * 40)
