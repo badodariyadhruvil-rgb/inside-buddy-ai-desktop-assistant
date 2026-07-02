@@ -12,7 +12,7 @@ SUPPORTED_EXTENSIONS = {".txt", ".md", ".pdf", ".docx", ".csv", ".xlsx"}
 @dataclass
 class LoadedDocument:
     """
-    Represents one document loaded by Inside Buddy.
+    Represents one document successfully loaded by Inside Buddy.
 
     Attributes:
         file_path: The path of the document.
@@ -20,6 +20,32 @@ class LoadedDocument:
     """
     file_path: str
     content: str
+
+
+@dataclass
+class FailedDocument:
+    """
+    Represents one document that Inside Buddy could not read.
+
+    Attributes:
+        file_path: The path of the failed document.
+        error: The error message explaining why reading failed.
+    """
+    file_path: str
+    error: str
+
+
+@dataclass
+class FolderReadResult:
+    """
+    Represents the full result of scanning a folder.
+
+    Attributes:
+        loaded_documents: Documents that were read successfully.
+        failed_documents: Documents that failed during reading.
+    """
+    loaded_documents: list[LoadedDocument]
+    failed_documents: list[FailedDocument]
 
 
 def validate_file_path(file_path: str) -> Path:
@@ -219,27 +245,44 @@ def read_document(file_path: str) -> str:
     raise ValueError(f"Unsupported file type: {file_extension}")
 
 
-def read_folder(folder_path: str) -> list[LoadedDocument]:
+def read_folder(folder_path: str) -> FolderReadResult:
     """
     Read all supported documents inside a folder recursively.
+
+    If one file fails, the assistant records the error and continues
+    reading the remaining files.
 
     Args:
         folder_path: Path to the folder.
 
     Returns:
-        A list of LoadedDocument objects.
+        A FolderReadResult object containing successful and failed documents.
     """
     supported_files = find_supported_files(folder_path)
+
     loaded_documents: list[LoadedDocument] = []
+    failed_documents: list[FailedDocument] = []
 
     for file_path in supported_files:
-        content = read_document(str(file_path))
+        try:
+            content = read_document(str(file_path))
 
-        loaded_documents.append(
-            LoadedDocument(
-                file_path=str(file_path),
-                content=content,
+            loaded_documents.append(
+                LoadedDocument(
+                    file_path=str(file_path),
+                    content=content,
+                )
             )
-        )
 
-    return loaded_documents
+        except Exception as error:
+            failed_documents.append(
+                FailedDocument(
+                    file_path=str(file_path),
+                    error=str(error),
+                )
+            )
+
+    return FolderReadResult(
+        loaded_documents=loaded_documents,
+        failed_documents=failed_documents,
+    )
