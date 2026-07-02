@@ -1,36 +1,25 @@
-from app.document_reader import read_document
+from app.document_reader import read_folder
 
 
 def start_assistant() -> None:
     """
     Start the Inside Buddy assistant.
 
-    For this milestone, the assistant reads supported local documents:
-    - text files
-    - Markdown files
-    - Word files
-    - CSV files
-    - Excel files
-
-    The PDF reader is already supported in document_reader.py.
-    Use only non-sensitive PDF files for testing.
+    For this milestone, the assistant scans a folder recursively
+    and reads all supported files inside it.
     """
     print("Inside Buddy is starting...")
 
-    sample_files = [
-        "data/sample.txt",
-        "data/sample.md",
-        "data/sample.docx",
-        "data/sample.csv",
-        "data/sample.xlsx",
-    ]
+    folder_path = "data"
+    loaded_documents = read_folder(folder_path)
 
-    for sample_file_path in sample_files:
-        file_content = read_document(sample_file_path)
+    print(f"\nScanned folder: {folder_path}")
+    print(f"Supported documents found: {len(loaded_documents)}")
 
-        print(f"\nReading file: {sample_file_path}")
+    for document in loaded_documents:
+        print(f"\nReading file: {document.file_path}")
         print("-" * 40)
-        print(file_content)
+        print(document.content)
         print("-" * 40)
 
 

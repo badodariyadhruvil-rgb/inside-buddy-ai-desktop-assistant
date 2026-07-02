@@ -1,8 +1,25 @@
+from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
 from docx import Document
 from pypdf import PdfReader
+
+
+SUPPORTED_EXTENSIONS = {".txt", ".md", ".pdf", ".docx", ".csv", ".xlsx"}
+
+
+@dataclass
+class LoadedDocument:
+    """
+    Represents one document loaded by Inside Buddy.
+
+    Attributes:
+        file_path: The path of the document.
+        content: The extracted text content from the document.
+    """
+    file_path: str
+    content: str
 
 
 def validate_file_path(file_path: str) -> Path:
@@ -26,6 +43,31 @@ def validate_file_path(file_path: str) -> Path:
 
     if not path.is_file():
         raise ValueError(f"Path is not a file: {file_path}")
+
+    return path
+
+
+def validate_folder_path(folder_path: str) -> Path:
+    """
+    Validate that the given path exists and points to a real folder.
+
+    Args:
+        folder_path: Path to the folder.
+
+    Returns:
+        A pathlib Path object for the folder.
+
+    Raises:
+        FileNotFoundError: If the folder does not exist.
+        ValueError: If the path is not a folder.
+    """
+    path = Path(folder_path)
+
+    if not path.exists():
+        raise FileNotFoundError(f"Folder not found: {folder_path}")
+
+    if not path.is_dir():
+        raise ValueError(f"Path is not a folder: {folder_path}")
 
     return path
 
@@ -107,6 +149,40 @@ def read_excel_file(file_path: str) -> str:
     return "\n".join(extracted_sheets)
 
 
+def is_supported_file(file_path: Path) -> bool:
+    """
+    Check whether a file has a supported extension.
+
+    Args:
+        file_path: Path object for the file.
+
+    Returns:
+        True if the file type is supported, otherwise False.
+    """
+    return file_path.suffix.lower() in SUPPORTED_EXTENSIONS
+
+
+def find_supported_files(folder_path: str) -> list[Path]:
+    """
+    Recursively find all supported files inside a folder.
+
+    Args:
+        folder_path: Path to the folder that should be scanned.
+
+    Returns:
+        A sorted list of supported file paths.
+    """
+    folder = validate_folder_path(folder_path)
+
+    supported_files = [
+        file_path
+        for file_path in folder.rglob("*")
+        if file_path.is_file() and is_supported_file(file_path)
+    ]
+
+    return sorted(supported_files)
+
+
 def read_document(file_path: str) -> str:
     """
     Read a supported document file based on its extension.
@@ -141,3 +217,29 @@ def read_document(file_path: str) -> str:
         return read_excel_file(file_path)
 
     raise ValueError(f"Unsupported file type: {file_extension}")
+
+
+def read_folder(folder_path: str) -> list[LoadedDocument]:
+    """
+    Read all supported documents inside a folder recursively.
+
+    Args:
+        folder_path: Path to the folder.
+
+    Returns:
+        A list of LoadedDocument objects.
+    """
+    supported_files = find_supported_files(folder_path)
+    loaded_documents: list[LoadedDocument] = []
+
+    for file_path in supported_files:
+        content = read_document(str(file_path))
+
+        loaded_documents.append(
+            LoadedDocument(
+                file_path=str(file_path),
+                content=content,
+            )
+        )
+
+    return loaded_documents
