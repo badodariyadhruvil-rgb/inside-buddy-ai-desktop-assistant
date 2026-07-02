@@ -1,18 +1,23 @@
+from app.document_reader import read_text_file
+
+
 def start_assistant() -> None:
     """
     Start the Inside Buddy assistant.
 
-    Right now this is only a basic startup test.
-    Later, this function will connect all major systems:
-    - document reading
-    - knowledge base
-    - question answering
-    - file management
-    - voice assistant
-    - desktop automation
+    For this milestone, the assistant reads a sample text file.
+    Later, this startup flow will connect document reading, indexing,
+    search, RAG, memory, voice, and automation.
     """
     print("Inside Buddy is starting...")
-    print("Hello Dhruvil! Your AI desktop assistant foundation is ready.")
+
+    sample_file_path = "data/sample.txt"
+    file_content = read_text_file(sample_file_path)
+
+    print("\nFile content:")
+    print("-" * 40)
+    print(file_content)
+    print("-" * 40)
 
 
 if __name__ == "__main__":
