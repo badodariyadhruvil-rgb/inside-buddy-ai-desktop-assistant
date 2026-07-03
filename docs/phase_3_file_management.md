@@ -2,54 +2,46 @@
 
 ## Goal
 
-Phase 3 adds file-management abilities to Inside Buddy.
+Phase 3 adds safe file-management abilities to Inside Buddy.
 
-The assistant will gradually learn to:
+The assistant can now:
 
 - Search files
-- Locate files
-- Rename files
-- Move files
-- Copy files
-- Delete files safely
+- Preview text-based files
+- Rename files safely
+- Copy files safely
+- Move files safely
 - Create folders
-- Organize folders
+- Organize folders by file type
+- Move files to macOS Trash safely
+- Create backups before risky operations
+- Log file-management actions
 
-## Milestone 3.1 - Safe File Search
+## Safety Principles
 
-This milestone adds the ability to search files inside a selected folder.
+Phase 3 follows these safety rules:
 
-Supported features:
+- No permanent delete
+- Files are moved to Trash instead of permanently deleted
+- Backups are created before rename, move, organize, and trash operations
+- Existing files are not overwritten automatically
+- Risky actions require confirmation in the CLI
+- File actions are logged in `storage/file_actions.log`
 
-- Search by file name
-- Filter by extension
-- Search recursively inside subfolders
-- Return file metadata:
-  - file name
-  - full path
-  - extension
-  - file size
-  - last modified date
-
-## Safety
-
-This milestone is read-only.
-
-It does not:
-
-- Rename files
-- Move files
-- Copy files
-- Delete files
-- Modify folder contents
-
-## Files Added
+## Files Added or Updated
 
 - `app/file_manager.py`
 - `app/file_cli.py`
+- `app/file_safety.py`
+- `app/file_logger.py`
 - `tests/test_file_manager.py`
+- `tests/test_file_safety.py`
 
-## How to Run
+## Dependency Added
+
+- `Send2Trash`
+
+Install using:
 
 ```bash
-python -m app.file_cli
+python -m pip install Send2Trash
