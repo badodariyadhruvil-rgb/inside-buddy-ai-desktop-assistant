@@ -18,3 +18,9 @@ __pycache__/
 
 # macOS files
 .DS_Store
+
+# Inside Buddy generated local artifacts
+demo_images/
+reports/image_duplicate_report.md
+reports/image_cleanup_plan.md
+.inside_buddy_backups/

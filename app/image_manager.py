@@ -361,8 +361,36 @@ def find_near_duplicate_groups(
     ]
 
 
+def _filename_penalty(path: Path) -> int:
+    """Return a small penalty for filenames that look like copies or exports."""
+
+    name = path.stem.lower()
+
+    penalty_keywords = [
+        "copy",
+        "duplicate",
+        "backup",
+        "edited",
+        "edit",
+        "final",
+        "new",
+        "old",
+        "whatsapp",
+        "screenshot",
+        "compressed",
+        "resized",
+    ]
+
+    return sum(1 for keyword in penalty_keywords if keyword in name)
+
+
 def recommend_best_image(group: list[ImageInfo]) -> DuplicateRecommendation:
-    """Recommend the highest-quality image in a duplicate group."""
+    """Recommend the best image in a duplicate group.
+
+    The main priority is image quality.
+    If multiple images have equal quality, Inside Buddy prefers filenames that
+    look more original and less like copies or compressed exports.
+    """
 
     if len(group) < 2:
         raise ValueError("A duplicate group must contain at least two images")
@@ -373,6 +401,8 @@ def recommend_best_image(group: list[ImageInfo]) -> DuplicateRecommendation:
             image.quality_score,
             image.resolution_pixels,
             image.file_size_bytes,
+            -_filename_penalty(image.path),
+            -len(image.path.stem),
             str(image.path),
         ),
     )
@@ -380,8 +410,8 @@ def recommend_best_image(group: list[ImageInfo]) -> DuplicateRecommendation:
     remove_candidates = [image for image in group if image.path != keep.path]
 
     reason = (
-        "Selected because it has the highest quality score, based on "
-        "resolution, estimated sharpness, and file size."
+        "Selected because it has the best quality score and, when quality is tied, "
+        "the filename looks more like an original image."
     )
 
     return DuplicateRecommendation(
@@ -389,7 +419,6 @@ def recommend_best_image(group: list[ImageInfo]) -> DuplicateRecommendation:
         remove_candidates=remove_candidates,
         reason=reason,
     )
-
 
 def create_image_duplicate_report(
     folder: str | Path,
