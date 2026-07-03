@@ -5,3 +5,16 @@ __pycache__/
 data/
 storage/
 .pytest_cache/
+
+# Environment variables and secrets
+.env
+
+# Runtime usage tracking
+storage/groq_usage.json
+
+# Python cache
+__pycache__/
+*.pyc
+
+# macOS files
+.DS_Store
