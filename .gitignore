@@ -24,3 +24,8 @@ demo_images/
 reports/image_duplicate_report.md
 reports/image_cleanup_plan.md
 .inside_buddy_backups/
+
+# Inside Buddy image reports
+reports/image_organization_plan.md
+reports/image_ocr_report.md
+reports/image_search_results.md

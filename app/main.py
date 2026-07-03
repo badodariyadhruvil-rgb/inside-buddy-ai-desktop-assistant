@@ -5,13 +5,22 @@ This file connects the main terminal menu with:
 - Phase 1: Knowledge base indexing
 - Phase 4: Document creation
 - Phase 5: Document editing
+- Phase 6: Image management
 """
 
 from __future__ import annotations
 
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
+import sys
 from typing import Any
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
 
 from app.document_editor import (
     add_slide_to_pptx,
@@ -23,7 +32,6 @@ from app.document_editor import (
     split_pdf_pages,
     update_excel_cell,
 )
-
 
 def _get_config_value(name: str, default: Any) -> Any:
     """
@@ -413,6 +421,278 @@ def run_document_editing_menu() -> None:
             print(f"Document editing failed: {error}")
 
 
+def run_image_management_menu() -> None:
+    """
+    Run the Phase 6 image management menu.
+
+    This connects:
+    - duplicate scanning
+    - safe cleanup
+    - safe organization
+    - OCR
+    - image search
+    """
+
+    while True:
+        print("\nPhase 6 - Image Management")
+        print("----------------------------------------")
+        print("1. Scan image duplicates")
+        print("2. Create duplicate cleanup plan")
+        print("3. Apply duplicate cleanup")
+        print("4. Restore duplicate cleanup from manifest")
+        print("5. Organize images safely")
+        print("6. Restore organized images from manifest")
+        print("7. Read text from image or folder using OCR")
+        print("8. Search images")
+        print("9. Back to main menu")
+
+        choice = input("\nEnter choice 1-9: ").strip()
+
+        try:
+            if choice == "1":
+                from app.image_manager import (
+                    create_image_duplicate_report,
+                    format_report_markdown,
+                    save_report_markdown,
+                )
+
+                folder = input("Enter image folder path: ").strip()
+                output = input(
+                    "Enter report path [reports/image_duplicate_report.md]: "
+                ).strip()
+
+                report = create_image_duplicate_report(folder)
+                print(format_report_markdown(report))
+
+                saved_path = save_report_markdown(
+                    report=report,
+                    output_path=output or "reports/image_duplicate_report.md",
+                )
+
+                print(f"Report saved to: {saved_path}")
+
+            elif choice == "2":
+                from app.image_cleanup import (
+                    create_cleanup_plan_from_folder,
+                    format_cleanup_plan_markdown,
+                    save_cleanup_plan_markdown,
+                )
+
+                folder = input("Enter image folder path: ").strip()
+                include_near = input(
+                    "Include near duplicates? Type yes or no [no]: "
+                ).strip()
+                output = input(
+                    "Enter plan path [reports/image_cleanup_plan.md]: "
+                ).strip()
+
+                plan = create_cleanup_plan_from_folder(
+                    folder=folder,
+                    include_near_duplicates=include_near.lower() == "yes",
+                )
+
+                print(format_cleanup_plan_markdown(plan))
+
+                saved_path = save_cleanup_plan_markdown(
+                    plan=plan,
+                    output_path=output or "reports/image_cleanup_plan.md",
+                )
+
+                print(f"Cleanup plan saved to: {saved_path}")
+                print("No files were moved. This was only a dry run.")
+
+            elif choice == "3":
+                from app.image_cleanup import (
+                    create_cleanup_plan_from_folder,
+                    execute_cleanup_plan,
+                    format_cleanup_plan_markdown,
+                )
+
+                folder = input("Enter image folder path: ").strip()
+                include_near = input(
+                    "Include near duplicates? Type yes or no [no]: "
+                ).strip()
+                confirm = input(
+                    "Type APPLY to move duplicate candidates to backup: "
+                ).strip()
+
+                if confirm != "APPLY":
+                    print("Cleanup cancelled. Nothing was moved.")
+                    continue
+
+                plan = create_cleanup_plan_from_folder(
+                    folder=folder,
+                    include_near_duplicates=include_near.lower() == "yes",
+                )
+
+                print(format_cleanup_plan_markdown(plan))
+
+                execution = execute_cleanup_plan(
+                    plan=plan,
+                    confirm=True,
+                )
+
+                print(f"Moved images to backup: {execution.moved_count}")
+                print(f"Backup folder: {execution.backup_folder}")
+                print(f"Restore manifest: {execution.manifest_path}")
+
+            elif choice == "4":
+                from app.image_cleanup import restore_from_manifest
+
+                manifest_path = input("Enter duplicate cleanup manifest path: ").strip()
+                confirm = input("Type RESTORE to restore files: ").strip()
+
+                if confirm != "RESTORE":
+                    print("Restore cancelled. Nothing was moved.")
+                    continue
+
+                result = restore_from_manifest(
+                    manifest_path=manifest_path,
+                    confirm=True,
+                )
+
+                print(f"Restored images: {result.restored_count}")
+                print(f"Manifest used: {result.manifest_path}")
+
+            elif choice == "5":
+                from app.image_organizer import (
+                    build_image_organization_plan,
+                    execute_image_organization_plan,
+                    format_image_organization_plan_markdown,
+                    save_image_organization_plan_markdown,
+                )
+
+                folder = input("Enter image folder path: ").strip()
+                destination = input(
+                    "Enter destination folder [source/organized_images]: "
+                ).strip()
+                strategy = input(
+                    "Strategy: date, extension, or date_extension [date]: "
+                ).strip()
+                apply_choice = input(
+                    "Type APPLY to move images, or press Enter for dry run: "
+                ).strip()
+
+                plan = build_image_organization_plan(
+                    source_folder=folder,
+                    destination_root=destination or None,
+                    strategy=strategy or "date",
+                )
+
+                print(format_image_organization_plan_markdown(plan))
+
+                saved_path = save_image_organization_plan_markdown(plan)
+                print(f"Organization plan saved to: {saved_path}")
+
+                if apply_choice != "APPLY":
+                    print("Dry run only. No files were moved.")
+                    continue
+
+                execution = execute_image_organization_plan(
+                    plan=plan,
+                    confirm=True,
+                )
+
+                print(f"Moved images: {execution.moved_count}")
+                print(f"Destination root: {execution.destination_root}")
+                print(f"Restore manifest: {execution.manifest_path}")
+
+            elif choice == "6":
+                from app.image_organizer import restore_image_organization_from_manifest
+
+                manifest_path = input("Enter organization manifest path: ").strip()
+                confirm = input("Type RESTORE to restore organized images: ").strip()
+
+                if confirm != "RESTORE":
+                    print("Restore cancelled. Nothing was moved.")
+                    continue
+
+                result = restore_image_organization_from_manifest(
+                    manifest_path=manifest_path,
+                    confirm=True,
+                )
+
+                print(f"Restored images: {result.restored_count}")
+                print(f"Manifest used: {result.manifest_path}")
+
+            elif choice == "7":
+                from app.image_ocr import (
+                    extract_text_from_folder,
+                    extract_text_from_image,
+                    format_ocr_results_markdown,
+                    save_ocr_results_markdown,
+                )
+
+                path_text = input("Enter image file or folder path: ").strip()
+                language = input("OCR language [eng]: ").strip() or "eng"
+                output = input("Enter OCR report path [reports/image_ocr_report.md]: ").strip()
+
+                path = Path(path_text)
+
+                if path.is_dir():
+                    results = extract_text_from_folder(
+                        folder=path,
+                        language=language,
+                        allow_missing_engine=True,
+                    )
+                else:
+                    results = [
+                        extract_text_from_image(
+                            image_path=path,
+                            language=language,
+                            allow_missing_engine=True,
+                        )
+                    ]
+
+                print(format_ocr_results_markdown(results))
+
+                saved_path = save_ocr_results_markdown(
+                    results=results,
+                    output_path=output or "reports/image_ocr_report.md",
+                )
+
+                print(f"OCR report saved to: {saved_path}")
+
+            elif choice == "8":
+                from app.image_search import (
+                    format_image_search_results_markdown,
+                    save_image_search_results_markdown,
+                    search_images,
+                )
+
+                folder = input("Enter image folder path: ").strip()
+                query = input("Enter search query: ").strip()
+                include_ocr = input("Include OCR text search? yes/no [no]: ").strip()
+                output = input(
+                    "Enter search report path [reports/image_search_results.md]: "
+                ).strip()
+
+                results = search_images(
+                    folder=folder,
+                    query=query,
+                    include_ocr=include_ocr.lower() == "yes",
+                )
+
+                print(format_image_search_results_markdown(results, query=query))
+
+                saved_path = save_image_search_results_markdown(
+                    results=results,
+                    query=query,
+                    output_path=output or "reports/image_search_results.md",
+                )
+
+                print(f"Search report saved to: {saved_path}")
+
+            elif choice == "9":
+                break
+
+            else:
+                print("Invalid choice. Please enter a number from 1 to 9.")
+
+        except Exception as error:
+            print(f"Image management failed: {error}")
+
+
 def main() -> None:
     """
     Main Inside Buddy menu.
@@ -426,9 +706,10 @@ def main() -> None:
         print("2. Index a single file")
         print("3. Document creation")
         print("4. Document editing")
-        print("5. Exit")
+        print("5. Image management")
+        print("6. Exit")
 
-        choice = input("\nEnter choice 1, 2, 3, 4, or 5: ").strip()
+        choice = input("\nEnter choice 1, 2, 3, 4, 5, or 6: ").strip()
 
         if choice == "1":
             run_index_folder_mode()
@@ -439,10 +720,12 @@ def main() -> None:
         elif choice == "4":
             run_document_editing_menu()
         elif choice == "5":
+            run_image_management_menu()
+        elif choice == "6":
             print("Goodbye.")
             break
         else:
-            print("Invalid choice. Please enter 1, 2, 3, 4, or 5.")
+            print("Invalid choice. Please enter 1, 2, 3, 4, 5, or 6.")
 
 
 if __name__ == "__main__":
