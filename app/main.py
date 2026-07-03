@@ -1,388 +1,50 @@
+"""
+Inside Buddy main application entry point.
+
+This file connects the main terminal menu with:
+- Phase 1: Knowledge base indexing
+- Phase 4: Document creation
+- Phase 5: Document editing
+"""
+
 from __future__ import annotations
 
+from dataclasses import asdict, is_dataclass
 from pathlib import Path
-from typing import Any, Callable
-import importlib
-import inspect
-import json
+from typing import Any
 
-from app.document_creation_menu import run_document_creation_menu
+from app.document_editor import (
+    add_slide_to_pptx,
+    append_excel_row,
+    append_text_to_docx,
+    merge_pdfs,
+    remove_docx_paragraphs_containing,
+    replace_text_in_docx,
+    split_pdf_pages,
+    update_excel_cell,
+)
 
 
-DEFAULT_DATA_DIR = Path("data")
-DEFAULT_INDEX_PATH = Path("storage/knowledge_index.json")
-
-
-def main() -> None:
+def _get_config_value(name: str, default: Any) -> Any:
     """
-    Main entry point for Inside Buddy.
+    Safely read a value from app.config.
 
-    Connected features:
-    - Phase 1: Index a folder
-    - Phase 1: Index a single file
-    - Phase 1: Search after indexing
-    - Phase 4: Document creation
-
-    Important:
-    This file avoids directly importing project classes such as DocumentReader
-    or KnowledgeIndex because your current modules do not expose those exact
-    class names.
+    This keeps main.py stable even if a config value is missing.
     """
-
-    print("Inside Buddy is starting...")
-
-    while True:
-        print("\nChoose mode:")
-        print("1. Index a folder")
-        print("2. Index a single file")
-        print("3. Document creation")
-        print("4. Exit")
-
-        choice = input("\nEnter choice 1, 2, 3, or 4: ").strip()
-
-        if choice == "1":
-            folder_path = input(f"Enter folder path to index [{DEFAULT_DATA_DIR}]: ").strip()
-            selected_folder = Path(folder_path) if folder_path else DEFAULT_DATA_DIR
-            index_folder(selected_folder)
-
-        elif choice == "2":
-            file_path = input("Enter file path to index: ").strip()
-
-            if not file_path:
-                print("File path cannot be empty.")
-                continue
-
-            index_single_file(Path(file_path))
-
-        elif choice == "3":
-            run_document_creation_menu()
-
-        elif choice == "4":
-            print("Goodbye.")
-            break
-
-        else:
-            print("Invalid choice. Please enter 1, 2, 3, or 4.")
-
-
-def index_folder(folder_path: Path) -> None:
-    """
-    Index a folder using the existing knowledge_index module.
-
-    This function calls your existing Phase 1 code dynamically.
-    """
-
-    if not folder_path.exists():
-        print(f"Folder does not exist: {folder_path}")
-        return
-
-    if not folder_path.is_dir():
-        print(f"Path is not a folder: {folder_path}")
-        return
 
     try:
-        summary = call_knowledge_index_for_folder(folder_path)
-        print_index_summary(summary)
-        run_search_loop()
+        import app.config as config
 
-    except Exception as error:
-        print(f"Indexing failed: {error}")
+        return getattr(config, name, default)
+    except Exception:
+        return default
 
 
-def index_single_file(file_path: Path) -> None:
+def _print_index_summary(summary: Any) -> None:
     """
-    Index a single file using the existing knowledge_index module.
+    Print an indexing summary in a beginner-friendly format.
 
-    This function calls your existing Phase 1 code dynamically.
-    """
-
-    if not file_path.exists():
-        print(f"File does not exist: {file_path}")
-        return
-
-    if not file_path.is_file():
-        print(f"Path is not a file: {file_path}")
-        return
-
-    try:
-        summary = call_knowledge_index_for_file(file_path)
-        print_index_summary(summary)
-        run_search_loop()
-
-    except Exception as error:
-        print(f"Indexing failed: {error}")
-
-
-def call_knowledge_index_for_folder(folder_path: Path) -> Any:
-    """
-    Find and call the correct folder-indexing function or class method.
-
-    It tries common function names first, then common class method names.
-    """
-
-    knowledge_index_module = importlib.import_module("app.knowledge_index")
-
-    function_names = [
-        "build_from_folder",
-        "build_knowledge_index_from_folder",
-        "build_knowledge_index",
-        "create_knowledge_index",
-        "index_folder",
-        "build_index_from_folder",
-        "build_index",
-    ]
-
-    result = call_possible_module_functions(
-        module=knowledge_index_module,
-        function_names=function_names,
-        path_value=folder_path,
-        source_type="folder",
-    )
-
-    if result.was_called:
-        return result.value
-
-    method_names = [
-        "build_from_folder",
-        "index_folder",
-        "add_folder",
-        "build_index_from_folder",
-        "build_index",
-    ]
-
-    result = call_possible_class_methods(
-        module=knowledge_index_module,
-        method_names=method_names,
-        path_value=folder_path,
-        source_type="folder",
-    )
-
-    if result.was_called:
-        return result.value
-
-    raise RuntimeError(
-        "No supported folder indexing function was found in app/knowledge_index.py."
-    )
-
-
-def call_knowledge_index_for_file(file_path: Path) -> Any:
-    """
-    Find and call the correct single-file indexing function or class method.
-    """
-
-    knowledge_index_module = importlib.import_module("app.knowledge_index")
-
-    function_names = [
-        "build_from_file",
-        "build_knowledge_index_from_file",
-        "build_knowledge_index",
-        "create_knowledge_index",
-        "index_file",
-        "build_index_from_file",
-        "build_index",
-    ]
-
-    result = call_possible_module_functions(
-        module=knowledge_index_module,
-        function_names=function_names,
-        path_value=file_path,
-        source_type="file",
-    )
-
-    if result.was_called:
-        return result.value
-
-    method_names = [
-        "build_from_file",
-        "index_file",
-        "add_file",
-        "build_index_from_file",
-        "build_index",
-    ]
-
-    result = call_possible_class_methods(
-        module=knowledge_index_module,
-        method_names=method_names,
-        path_value=file_path,
-        source_type="file",
-    )
-
-    if result.was_called:
-        return result.value
-
-    raise RuntimeError(
-        "No supported file indexing function was found in app/knowledge_index.py."
-    )
-
-
-class CallResult:
-    """
-    Small helper object used to know whether a dynamic call succeeded.
-    """
-
-    def __init__(self, was_called: bool, value: Any = None) -> None:
-        self.was_called = was_called
-        self.value = value
-
-
-def call_possible_module_functions(
-    module: Any,
-    function_names: list[str],
-    path_value: Path,
-    source_type: str,
-) -> CallResult:
-    """
-    Try calling possible functions from a module.
-    """
-
-    for function_name in function_names:
-        function = getattr(module, function_name, None)
-
-        if not callable(function):
-            continue
-
-        try:
-            return CallResult(
-                was_called=True,
-                value=call_function_flexibly(
-                    function=function,
-                    path_value=path_value,
-                    source_type=source_type,
-                ),
-            )
-        except TypeError:
-            continue
-
-    return CallResult(was_called=False)
-
-
-def call_possible_class_methods(
-    module: Any,
-    method_names: list[str],
-    path_value: Path,
-    source_type: str,
-) -> CallResult:
-    """
-    Try creating a class from a module and calling possible indexing methods.
-
-    It ignores result/dataclass-like classes such as KnowledgeIndexResult.
-    """
-
-    for attribute_name in dir(module):
-        attribute = getattr(module, attribute_name)
-
-        if not inspect.isclass(attribute):
-            continue
-
-        if attribute_name.endswith("Result"):
-            continue
-
-        instance = create_class_instance_safely(attribute)
-
-        if instance is None:
-            continue
-
-        for method_name in method_names:
-            method = getattr(instance, method_name, None)
-
-            if not callable(method):
-                continue
-
-            try:
-                return CallResult(
-                    was_called=True,
-                    value=call_function_flexibly(
-                        function=method,
-                        path_value=path_value,
-                        source_type=source_type,
-                    ),
-                )
-            except TypeError:
-                continue
-
-    return CallResult(was_called=False)
-
-
-def create_class_instance_safely(class_object: type) -> Any | None:
-    """
-    Create an instance of a class using common constructor styles.
-    """
-
-    constructor_attempts = [
-        {"index_path": DEFAULT_INDEX_PATH},
-        {"storage_path": DEFAULT_INDEX_PATH},
-        {"output_path": DEFAULT_INDEX_PATH},
-        {},
-    ]
-
-    for keyword_arguments in constructor_attempts:
-        try:
-            return class_object(**keyword_arguments)
-        except TypeError:
-            continue
-
-    try:
-        return class_object(DEFAULT_INDEX_PATH)
-    except TypeError:
-        return None
-
-
-def call_function_flexibly(
-    function: Callable[..., Any],
-    path_value: Path,
-    source_type: str,
-) -> Any:
-    """
-    Call a function while supporting different parameter names.
-
-    Supported common parameters:
-    - folder_path
-    - file_path
-    - source_path
-    - path
-    - data_dir
-    - input_path
-    - index_path
-    - output_path
-    - source_type
-    """
-
-    signature = inspect.signature(function)
-    parameters = signature.parameters
-
-    keyword_arguments: dict[str, Any] = {}
-
-    for parameter_name in parameters:
-        if parameter_name in {"folder_path", "directory_path", "data_dir"}:
-            keyword_arguments[parameter_name] = path_value
-
-        elif parameter_name in {"file_path", "document_path"}:
-            keyword_arguments[parameter_name] = path_value
-
-        elif parameter_name in {"source_path", "path", "input_path"}:
-            keyword_arguments[parameter_name] = path_value
-
-        elif parameter_name in {"index_path", "storage_path", "output_path"}:
-            keyword_arguments[parameter_name] = DEFAULT_INDEX_PATH
-
-        elif parameter_name == "source_type":
-            keyword_arguments[parameter_name] = source_type
-
-        elif parameter_name == "recursive":
-            keyword_arguments[parameter_name] = True
-
-    if keyword_arguments:
-        return function(**keyword_arguments)
-
-    try:
-        return function(path_value, DEFAULT_INDEX_PATH)
-    except TypeError:
-        return function(path_value)
-
-
-def print_index_summary(summary: Any) -> None:
-    """
-    Print indexing result in a readable format.
+    The summary may be a dictionary, dataclass, or simple object.
     """
 
     print("\nIndex Summary")
@@ -393,307 +55,394 @@ def print_index_summary(summary: Any) -> None:
         print("----------------------------------------")
         return
 
-    if isinstance(summary, dict):
-        for key, value in summary.items():
-            label = str(key).replace("_", " ").capitalize()
-            print(f"{label}: {value}")
-
+    if is_dataclass(summary):
+        summary_data = asdict(summary)
+    elif isinstance(summary, dict):
+        summary_data = summary
     elif hasattr(summary, "__dict__"):
-        for key, value in vars(summary).items():
-            label = str(key).replace("_", " ").capitalize()
-            print(f"{label}: {value}")
-
+        summary_data = vars(summary)
     else:
         print(summary)
+        print("----------------------------------------")
+        return
+
+    for key, value in summary_data.items():
+        readable_key = key.replace("_", " ").title()
+        print(f"{readable_key}: {value}")
 
     print("----------------------------------------")
 
 
-def run_search_loop() -> None:
+def _build_knowledge_index(source_path: Path) -> Any:
     """
-    Search the indexed knowledge base.
+    Build the knowledge index using the existing Phase 1 index function.
 
-    First it tries your existing app/search_engine.py code.
-    If that cannot be called, it falls back to a simple JSON text search.
-    """
-
-    while True:
-        query = input("\nEnter search query, or type 'exit': ").strip()
-
-        if query.lower() == "exit":
-            break
-
-        if not query:
-            print("Search query cannot be empty.")
-            continue
-
-        try:
-            results = call_search_engine(query)
-            print_search_results(results)
-
-        except Exception:
-            fallback_results = fallback_json_search(query)
-            print_search_results(fallback_results)
-
-
-def call_search_engine(query: str) -> Any:
-    """
-    Try calling search functionality from app/search_engine.py.
+    This wrapper tries a few safe call styles because the project evolved
+    across phases.
     """
 
-    search_engine_module = importlib.import_module("app.search_engine")
+    from app.knowledge_index import build_knowledge_index
 
-    function_names = [
-        "search",
-        "search_index",
-        "search_knowledge_index",
-        "search_documents",
-    ]
-
-    for function_name in function_names:
-        function = getattr(search_engine_module, function_name, None)
-
-        if callable(function):
-            try:
-                return call_search_function_flexibly(function, query)
-            except TypeError:
-                continue
-
-    for attribute_name in dir(search_engine_module):
-        attribute = getattr(search_engine_module, attribute_name)
-
-        if not inspect.isclass(attribute):
-            continue
-
-        if attribute_name.endswith("Result"):
-            continue
-
-        instance = create_search_class_instance_safely(attribute)
-
-        if instance is None:
-            continue
-
-        for method_name in function_names:
-            method = getattr(instance, method_name, None)
-
-            if callable(method):
-                try:
-                    return call_search_function_flexibly(method, query)
-                except TypeError:
-                    continue
-
-    raise RuntimeError("No supported search function found in app/search_engine.py.")
-
-
-def create_search_class_instance_safely(class_object: type) -> Any | None:
-    """
-    Create a search class instance using common constructor styles.
-    """
-
-    constructor_attempts = [
-        {"index_path": DEFAULT_INDEX_PATH},
-        {"knowledge_index_path": DEFAULT_INDEX_PATH},
-        {"storage_path": DEFAULT_INDEX_PATH},
-        {},
-    ]
-
-    for keyword_arguments in constructor_attempts:
-        try:
-            return class_object(**keyword_arguments)
-        except TypeError:
-            continue
+    index_path = _get_config_value("INDEX_PATH", Path("storage/knowledge_index.json"))
+    chunk_size = _get_config_value("CHUNK_SIZE", 300)
+    chunk_overlap = _get_config_value("CHUNK_OVERLAP", 50)
 
     try:
-        return class_object(DEFAULT_INDEX_PATH)
+        return build_knowledge_index(
+            source_path=source_path,
+            index_path=index_path,
+            chunk_size=chunk_size,
+            chunk_overlap=chunk_overlap,
+        )
     except TypeError:
-        return None
-
-
-def call_search_function_flexibly(function: Callable[..., Any], query: str) -> Any:
-    """
-    Call search function with common possible signatures.
-    """
-
-    signature = inspect.signature(function)
-    parameters = signature.parameters
-
-    keyword_arguments: dict[str, Any] = {}
-
-    for parameter_name in parameters:
-        if parameter_name in {"query", "search_query", "question"}:
-            keyword_arguments[parameter_name] = query
-
-        elif parameter_name in {"index_path", "knowledge_index_path", "storage_path"}:
-            keyword_arguments[parameter_name] = DEFAULT_INDEX_PATH
-
-        elif parameter_name in {"limit", "top_k", "max_results"}:
-            keyword_arguments[parameter_name] = 5
-
-    if keyword_arguments:
-        return function(**keyword_arguments)
-
-    try:
-        return function(query, DEFAULT_INDEX_PATH)
-    except TypeError:
-        return function(query)
-
-
-def fallback_json_search(query: str) -> list[dict[str, Any]]:
-    """
-    Basic fallback search.
-
-    This is used only if app/search_engine.py cannot be called dynamically.
-    It scans storage/knowledge_index.json as plain JSON/text.
-    """
-
-    if not DEFAULT_INDEX_PATH.exists():
-        return []
-
-    query_lower = query.lower()
-
-    try:
-        index_data = json.loads(DEFAULT_INDEX_PATH.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        raw_text = DEFAULT_INDEX_PATH.read_text(encoding="utf-8")
-
-        if query_lower in raw_text.lower():
-            return [
-                {
-                    "source": DEFAULT_INDEX_PATH,
-                    "score": "fallback",
-                    "text": raw_text[:500],
-                }
-            ]
-
-        return []
-
-    flattened_items = flatten_json(index_data)
-
-    results = []
-
-    for item in flattened_items:
-        text = str(item)
-
-        if query_lower in text.lower():
-            results.append(
-                {
-                    "source": DEFAULT_INDEX_PATH,
-                    "score": "fallback",
-                    "text": text[:500],
-                }
+        try:
+            return build_knowledge_index(
+                source_path=source_path,
+                index_path=index_path,
             )
+        except TypeError:
+            try:
+                return build_knowledge_index(source_path)
+            except TypeError:
+                return build_knowledge_index()
 
-        if len(results) >= 5:
-            break
 
-    return results
-
-
-def flatten_json(value: Any) -> list[Any]:
+def _load_index_chunks() -> list[Any]:
     """
-    Flatten JSON-like data into searchable items.
+    Load indexed chunks from storage.
     """
 
-    if isinstance(value, dict):
-        items = []
+    from app.knowledge_index import load_chunks_from_json
 
-        for dictionary_value in value.values():
-            items.extend(flatten_json(dictionary_value))
+    index_path = _get_config_value("INDEX_PATH", Path("storage/knowledge_index.json"))
 
-        return items
-
-    if isinstance(value, list):
-        items = []
-
-        for list_value in value:
-            items.extend(flatten_json(list_value))
-
-        return items
-
-    return [value]
+    try:
+        return load_chunks_from_json(index_path)
+    except TypeError:
+        return load_chunks_from_json()
 
 
-def print_search_results(results: Any) -> None:
+def _search_chunks(chunks: list[Any], query: str) -> list[Any]:
     """
-    Print search results safely.
+    Search indexed chunks using the existing Phase 1 search function.
+    """
+
+    from app.search_engine import search_chunks
+
+    top_k = _get_config_value("TOP_K_RESULTS", 5)
+
+    try:
+        return search_chunks(chunks=chunks, query=query, top_k=top_k)
+    except TypeError:
+        try:
+            return search_chunks(chunks, query, top_k)
+        except TypeError:
+            return search_chunks(chunks, query)
+
+
+def _get_value(item: Any, key: str, default: Any = None) -> Any:
+    """
+    Read a value from either a dictionary or an object.
+    """
+
+    if isinstance(item, dict):
+        return item.get(key, default)
+
+    return getattr(item, key, default)
+
+
+def _result_to_display_text(result: Any) -> str:
+    """
+    Convert a search result into readable terminal text.
+    """
+
+    chunk = _get_value(result, "chunk", result)
+
+    score = _get_value(result, "score", None)
+    source_path = (
+        _get_value(chunk, "source_path", None)
+        or _get_value(chunk, "file_path", None)
+        or _get_value(chunk, "source", None)
+    )
+    chunk_id = _get_value(chunk, "chunk_id", None) or _get_value(chunk, "id", None)
+    text = (
+        _get_value(chunk, "text", None)
+        or _get_value(chunk, "content", None)
+        or str(chunk)
+    )
+
+    lines = []
+
+    if source_path:
+        lines.append(f"Source: {source_path}")
+
+    if chunk_id is not None:
+        lines.append(f"Chunk ID: {chunk_id}")
+
+    if score is not None:
+        lines.append(f"Score: {score}")
+
+    lines.append("Content:")
+    lines.append(str(text)[:1000])
+
+    return "\n".join(lines)
+
+
+def _print_search_results(results: list[Any]) -> None:
+    """
+    Print search results after a user query.
     """
 
     if not results:
-        print("No matching results found.")
+        print("\nNo matching results found.")
         return
 
     print("\nSearch Results")
     print("----------------------------------------")
 
-    if isinstance(results, dict):
-        results = [results]
-
     for index, result in enumerate(results, start=1):
         print(f"\nResult {index}")
+        print(_result_to_display_text(result))
         print("----------------------------------------")
 
-        source = get_result_value(
-            result,
-            possible_names=[
-                "source",
-                "source_path",
-                "file_path",
-                "document_path",
-            ],
-            default="Unknown source",
-        )
 
-        score = get_result_value(
-            result,
-            possible_names=[
-                "score",
-                "similarity",
-                "rank",
-            ],
-            default="N/A",
-        )
-
-        text = get_result_value(
-            result,
-            possible_names=[
-                "text",
-                "content",
-                "chunk_text",
-                "page_content",
-            ],
-            default=str(result),
-        )
-
-        print(f"Source: {source}")
-        print(f"Score: {score}")
-        print(f"Text: {str(text)[:500]}")
-
-    print("----------------------------------------")
-
-
-def get_result_value(
-    result: Any,
-    possible_names: list[str],
-    default: Any,
-) -> Any:
+def run_search_loop() -> None:
     """
-    Extract value from dictionary or object result.
+    Run the continuous search loop after indexing is complete.
     """
 
-    if isinstance(result, dict):
-        for name in possible_names:
-            if name in result:
-                return result[name]
+    try:
+        chunks = _load_index_chunks()
+    except Exception as error:
+        print(f"Could not load knowledge index: {error}")
+        return
 
-        return default
+    while True:
+        query = input("\nEnter search query, or type 'exit' to stop: ").strip()
 
-    for name in possible_names:
-        value = getattr(result, name, None)
+        if query.lower() == "exit":
+            print("Goodbye.")
+            break
 
-        if value is not None:
-            return value
+        if not query:
+            print("Please enter a search query.")
+            continue
 
-    return default
+        try:
+            results = _search_chunks(chunks, query)
+            _print_search_results(results)
+        except Exception as error:
+            print(f"Search failed: {error}")
+
+
+def run_index_folder_mode() -> None:
+    """
+    Index a folder and then start the search loop.
+    """
+
+    default_folder = _get_config_value("DATA_FOLDER", Path("data"))
+    folder_input = input(f"Enter folder path to index [{default_folder}]: ").strip()
+
+    folder_path = Path(folder_input) if folder_input else Path(default_folder)
+
+    try:
+        summary = _build_knowledge_index(folder_path)
+        _print_index_summary(summary)
+        run_search_loop()
+    except Exception as error:
+        print(f"Folder indexing failed: {error}")
+
+
+def run_index_file_mode() -> None:
+    """
+    Index a single file and then start the search loop.
+    """
+
+    file_input = input("Enter file path to index: ").strip()
+
+    if not file_input:
+        print("No file path entered.")
+        return
+
+    file_path = Path(file_input)
+
+    try:
+        summary = _build_knowledge_index(file_path)
+        _print_index_summary(summary)
+        run_search_loop()
+    except Exception as error:
+        print(f"File indexing failed: {error}")
+
+
+def run_document_creation_menu_safely() -> None:
+    """
+    Run the Phase 4 document creation menu.
+    """
+
+    try:
+        from app.document_creation_menu import run_document_creation_menu
+
+        run_document_creation_menu()
+    except Exception as error:
+        print(f"Document creation menu failed: {error}")
+
+
+def run_document_editing_menu() -> None:
+    """
+    Run the Phase 5 document editing menu.
+
+    Word, Excel, and PowerPoint edits create backups automatically.
+    PDF merge and split create new output files.
+    """
+
+    while True:
+        print("\nPhase 5 - Document Editing")
+        print("----------------------------------------")
+        print("1. Append text to Word document")
+        print("2. Replace text in Word document")
+        print("3. Remove Word paragraphs containing text")
+        print("4. Update Excel cell")
+        print("5. Append row to Excel sheet")
+        print("6. Add slide to PowerPoint")
+        print("7. Merge PDFs")
+        print("8. Split PDF pages")
+        print("9. Back to main menu")
+
+        choice = input("\nEnter choice 1-9: ").strip()
+
+        try:
+            if choice == "1":
+                file_path = input("Enter .docx file path: ").strip()
+                text = input("Enter text to append: ").strip()
+
+                result = append_text_to_docx(file_path, text)
+                print(result.message)
+
+                if result.backup_path:
+                    print(f"Backup created: {result.backup_path}")
+
+            elif choice == "2":
+                file_path = input("Enter .docx file path: ").strip()
+                old_text = input("Enter text to replace: ").strip()
+                new_text = input("Enter new text: ").strip()
+
+                result = replace_text_in_docx(file_path, old_text, new_text)
+                print(result.message)
+
+                if result.backup_path:
+                    print(f"Backup created: {result.backup_path}")
+
+            elif choice == "3":
+                file_path = input("Enter .docx file path: ").strip()
+                search_text = input("Remove paragraphs containing this text: ").strip()
+
+                result = remove_docx_paragraphs_containing(file_path, search_text)
+                print(result.message)
+
+                if result.backup_path:
+                    print(f"Backup created: {result.backup_path}")
+
+            elif choice == "4":
+                file_path = input("Enter .xlsx file path: ").strip()
+                sheet_name = input("Enter sheet name: ").strip()
+                cell = input("Enter cell address, for example B2: ").strip()
+                value = input("Enter new value: ").strip()
+
+                result = update_excel_cell(file_path, sheet_name, cell, value)
+                print(result.message)
+
+                if result.backup_path:
+                    print(f"Backup created: {result.backup_path}")
+
+            elif choice == "5":
+                file_path = input("Enter .xlsx file path: ").strip()
+                sheet_name = input("Enter sheet name: ").strip()
+                row_text = input("Enter row values separated by comma: ").strip()
+
+                row_values = [item.strip() for item in row_text.split(",")]
+
+                result = append_excel_row(file_path, sheet_name, row_values)
+                print(result.message)
+
+                if result.backup_path:
+                    print(f"Backup created: {result.backup_path}")
+
+            elif choice == "6":
+                file_path = input("Enter .pptx file path: ").strip()
+                title = input("Enter slide title: ").strip()
+                content = input("Enter slide content: ").strip()
+
+                result = add_slide_to_pptx(file_path, title, content)
+                print(result.message)
+
+                if result.backup_path:
+                    print(f"Backup created: {result.backup_path}")
+
+            elif choice == "7":
+                pdf_paths_text = input(
+                    "Enter PDF paths separated by comma, in merge order: "
+                ).strip()
+                output_path = input("Enter output PDF path: ").strip()
+
+                pdf_paths = [path.strip() for path in pdf_paths_text.split(",")]
+
+                result = merge_pdfs(pdf_paths, output_path)
+                print(result.message)
+
+            elif choice == "8":
+                file_path = input("Enter source PDF path: ").strip()
+                output_path = input("Enter output PDF path: ").strip()
+                start_page = int(input("Enter start page number: ").strip())
+                end_page = int(input("Enter end page number: ").strip())
+
+                result = split_pdf_pages(
+                    file_path=file_path,
+                    output_path=output_path,
+                    start_page=start_page,
+                    end_page=end_page,
+                )
+                print(result.message)
+
+            elif choice == "9":
+                break
+
+            else:
+                print("Invalid choice. Please enter a number from 1 to 9.")
+
+        except Exception as error:
+            print(f"Document editing failed: {error}")
+
+
+def main() -> None:
+    """
+    Main Inside Buddy menu.
+    """
+
+    print("Inside Buddy is starting...")
+
+    while True:
+        print("\nChoose mode:")
+        print("1. Index a folder")
+        print("2. Index a single file")
+        print("3. Document creation")
+        print("4. Document editing")
+        print("5. Exit")
+
+        choice = input("\nEnter choice 1, 2, 3, 4, or 5: ").strip()
+
+        if choice == "1":
+            run_index_folder_mode()
+        elif choice == "2":
+            run_index_file_mode()
+        elif choice == "3":
+            run_document_creation_menu_safely()
+        elif choice == "4":
+            run_document_editing_menu()
+        elif choice == "5":
+            print("Goodbye.")
+            break
+        else:
+            print("Invalid choice. Please enter 1, 2, 3, 4, or 5.")
 
 
 if __name__ == "__main__":
