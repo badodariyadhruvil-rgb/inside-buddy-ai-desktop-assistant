@@ -1,10 +1,14 @@
 # Phase 7 - Computer Automation
 
-## Current milestone
+## Status
 
-Phase 7A builds a safe macOS automation foundation for Inside Buddy.
+Phase 7 is complete at the safe foundation level.
 
-## Completed in Phase 7A
+## Completed sub-phases
+
+### Phase 7A - Safe automation core
+
+Completed:
 
 - Open macOS applications.
 - Close macOS applications.
@@ -16,7 +20,50 @@ Phase 7A builds a safe macOS automation foundation for Inside Buddy.
 - Organize folders by file type.
 - Preview folder organization before moving files.
 - Empty Trash only after exact confirmation.
-- Execute only approved `.py` and `.sh` scripts from the `approved_scripts` folder.
+- Execute only approved Python and shell scripts from the approved_scripts folder.
+
+### Phase 7B - Reusable automation menu
+
+Completed:
+
+- Created reusable Phase 7 menu.
+- Standalone script uses the reusable menu.
+- Phase 7 can run independently without breaking the main app.
+
+### Phase 7C - Natural-language automation commands
+
+Completed examples:
+
+- open calculator
+- launch https://www.google.com
+- create folder demo_phase_7
+- create a folder on desktop called invoices
+- set volume to 40
+- get volume
+- mute volume
+- unmute volume
+- battery status
+- organize ~/Downloads dry run
+- empty trash
+
+### Phase 7D - Automation history
+
+Completed:
+
+- Automation actions are saved as JSON Lines.
+- Default history path: storage/automation_history.jsonl
+- The Phase 7 menu can show recent automation history.
+
+### Phase 7E - Extra safe Mac controls
+
+Completed:
+
+- Get battery status.
+- Get current system volume.
+- Mute system volume.
+- Unmute system volume.
+- Sleep display with confirmation.
+- Open folder in Finder.
 
 ## Safety rules
 
@@ -28,39 +75,34 @@ Protected actions include:
 - Moving files.
 - Emptying Trash.
 - Running scripts.
-
-The CLI asks for confirmation before risky actions.
+- Sleeping display.
 
 ## Approved scripts rule
 
 Inside Buddy can only run scripts inside:
 
-```text
 approved_scripts/
-```
 
 This prevents accidental execution of unknown scripts from random folders.
 
-## Future milestones
+## How to run Phase 7
 
-### Phase 7B
+Run:
 
-Connect this automation menu into the main Inside Buddy app.
+python scripts/computer_automation_cli.py
 
-### Phase 7C
+Optional launcher:
 
-Add natural-language command parsing, for example:
+python scripts/run_inside_buddy_phase7.py
 
-```text
-open calculator
-create a folder on desktop called invoices
-organize my downloads
-```
+## Optional main app connector
 
-### Phase 7D
+A helper script is available:
 
-Add automation history logs and safer recovery features.
+python scripts/connect_phase7_to_main.py
 
-### Phase 7E
+It creates a backup of app/main.py and adds this helper function:
 
-Add optional advanced Mac controls where supported.
+open_phase7_computer_automation_from_main()
+
+The script does not guess your main menu number. This protects your existing Phase 1 to Phase 6 menu.
