@@ -32,3 +32,5 @@ reports/image_search_results.md
 
 # Inside Buddy local memory database
 .inside_buddy_memory/
+
+.inside_buddy_data/
