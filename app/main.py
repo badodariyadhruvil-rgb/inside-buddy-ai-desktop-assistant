@@ -730,3 +730,11 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+def open_phase7_computer_automation_from_main() -> None:
+    """Open Phase 7 computer automation menu from the main app."""
+    from app.computer_automation_menu import run_computer_automation_menu
+
+    project_root = Path(__file__).resolve().parents[1]
+    run_computer_automation_menu(project_root=project_root)
