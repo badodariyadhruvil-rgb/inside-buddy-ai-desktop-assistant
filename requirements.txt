@@ -42,3 +42,5 @@ pillow
 python-docx
 openpyxl
 python-pptx
+customtkinter
+reportlab
