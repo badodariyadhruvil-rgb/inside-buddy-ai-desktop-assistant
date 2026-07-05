@@ -1,39 +1,60 @@
-.venv/
+# Python
 __pycache__/
-.DS_Store
-.env
-data/
-storage/
+*.py[cod]
+*.pyo
+*.pyd
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
-# Environment variables and secrets
-.env
+# Virtual environment
+.venv/
+venv/
+env/
 
-# Runtime usage tracking
-storage/groq_usage.json
-
-# Python cache
-__pycache__/
-*.pyc
-
-# macOS files
+# macOS
 .DS_Store
 
-# Inside Buddy generated local artifacts
-demo_images/
-reports/image_duplicate_report.md
-reports/image_cleanup_plan.md
+# Secrets and private config
+.env
+.env.*
+*.key
+*.pem
+secrets/
+credentials/
+
+# Local databases and indexes
+data/
+local_data/
+indexes/
+chroma_db/
+vector_store/
+*.sqlite
+*.db
+
+# Generated demo/output files
+demo_*/
+output/
+exports/
+generated/
+
+# Logs and temp
+*.log
+logs/
+tmp/
+temp/
+
+# Inside Buddy local/private/generated folders
 .inside_buddy_backups/
-
-# Inside Buddy image reports
-reports/image_organization_plan.md
-reports/image_ocr_report.md
-reports/image_search_results.md
-
-# Inside Buddy local memory database
-.inside_buddy_memory/
-
-.inside_buddy_data/
-Open Inside Buddy.command
-scripts/run_desktop_app.sh
 .inside_buddy_build/
+.inside_buddy_data/
+.inside_buddy_memory/
+reports/
+storage/
+
+# Local backup files
+*_backup_before_*.py
+*_old_tkinter_backup.py
+*.bak

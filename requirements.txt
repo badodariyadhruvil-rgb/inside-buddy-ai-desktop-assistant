@@ -35,3 +35,10 @@ watchdog==6.0.0
 xlsxwriter==3.2.9
 Pillow>=10.0.0
 pytesseract>=0.3.13
+pypdf
+pdf2image
+pytesseract
+pillow
+python-docx
+openpyxl
+python-pptx
