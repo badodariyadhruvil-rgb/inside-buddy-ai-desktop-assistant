@@ -58,3 +58,16 @@ storage/
 *_backup_before_*.py
 *_old_tkinter_backup.py
 *.bak
+
+# Inside Buddy local/private/generated folders
+.inside_buddy_backups/
+.inside_buddy_build/
+.inside_buddy_data/
+.inside_buddy_memory/
+reports/
+storage/
+
+# Local backup files
+*_backup_before_*.py
+*_old_tkinter_backup.py
+*.bak
